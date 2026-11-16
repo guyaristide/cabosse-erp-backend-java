@@ -1,5 +1,7 @@
 package com.ntech.cabosse.catalog.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.catalog.dto.CityAdminDto;
 import com.ntech.cabosse.catalog.dto.CityUpsertDto;
 import com.ntech.cabosse.catalog.dto.CountryAdminDto;
@@ -102,6 +104,7 @@ public class CatalogAdminResource {
 
     @GET
     @Path("/countries")
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_READ })
     public Response listCountries() {
         List<CountryAdminDto> body = countries.listAll().stream()
                 .sorted(Comparator.comparing((CountryEntity c) -> c.nameFr))
@@ -113,6 +116,7 @@ public class CatalogAdminResource {
     @POST
     @Path("/countries")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response createCountry(@Valid CountryUpsertDto payload) {
         if (payload.code() == null || payload.code().isBlank()) {
             throw new BusinessException(Messages.msg("m.cat-iso-code-required"));
@@ -133,6 +137,7 @@ public class CatalogAdminResource {
     @PUT
     @Path("/countries/{code}")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response updateCountry(@PathParam("code") String code, @Valid CountryUpsertDto payload) {
         CountryEntity entity = countries.findById(code);
         if (entity == null) throw new NotFoundException(Messages.msg("m.cat-country-not-found", code));
@@ -145,6 +150,7 @@ public class CatalogAdminResource {
     @PATCH
     @Path("/countries/{code}/active")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response toggleCountryActive(@PathParam("code") String code,
                                         @jakarta.ws.rs.QueryParam("value") boolean value) {
         CountryEntity entity = countries.findById(code);
@@ -170,6 +176,7 @@ public class CatalogAdminResource {
 
     @GET
     @Path("/regions")
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_READ })
     public Response listRegions() {
         List<RegionAdminDto> body = regions.listAll().stream()
                 .sorted(Comparator.comparing((RegionEntity r) -> r.countryCode)
@@ -182,6 +189,7 @@ public class CatalogAdminResource {
     @POST
     @Path("/regions")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response createRegion(@Valid RegionUpsertDto payload) {
         if (payload.code() == null || payload.code().isBlank()) {
             throw new BusinessException(Messages.msg("m.cat-code-required"));
@@ -205,6 +213,7 @@ public class CatalogAdminResource {
     @PUT
     @Path("/regions/{code}")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response updateRegion(@PathParam("code") String code, @Valid RegionUpsertDto payload) {
         RegionEntity entity = regions.findById(code);
         if (entity == null) throw new NotFoundException(Messages.msg("m.cat-region-not-found", code));
@@ -220,6 +229,7 @@ public class CatalogAdminResource {
     @PATCH
     @Path("/regions/{code}/active")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response toggleRegionActive(@PathParam("code") String code,
                                        @jakarta.ws.rs.QueryParam("value") boolean value) {
         RegionEntity entity = regions.findById(code);
@@ -246,6 +256,7 @@ public class CatalogAdminResource {
 
     @GET
     @Path("/cities")
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_READ })
     public Response listCities() {
         List<CityAdminDto> body = cities.listAll().stream()
                 .sorted(Comparator.comparing((CityEntity c) -> c.countryCode)
@@ -259,6 +270,7 @@ public class CatalogAdminResource {
     @POST
     @Path("/cities")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response createCity(@Valid CityUpsertDto payload) {
         if (!regions.codeExists(payload.regionCode())) {
             throw new BusinessException(Messages.msg("m.cat-region-unknown", payload.regionCode()));
@@ -279,6 +291,7 @@ public class CatalogAdminResource {
     @PUT
     @Path("/cities/{id}")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response updateCity(@PathParam("id") UUID id, @Valid CityUpsertDto payload) {
         CityEntity entity = cities.findById(id);
         if (entity == null) throw new NotFoundException(Messages.msg("m.cat-city-not-found", id));
@@ -294,6 +307,7 @@ public class CatalogAdminResource {
     @PATCH
     @Path("/cities/{id}/active")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response toggleCityActive(@PathParam("id") UUID id,
                                      @jakarta.ws.rs.QueryParam("value") boolean value) {
         CityEntity entity = cities.findById(id);
@@ -319,6 +333,7 @@ public class CatalogAdminResource {
 
     @GET
     @Path("/industries")
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_READ })
     public Response listIndustries() {
         List<IndustryAdminDto> body = industries.listAll().stream()
                 .sorted(Comparator.comparing((IndustryEntity i) -> i.label))
@@ -330,6 +345,7 @@ public class CatalogAdminResource {
     @POST
     @Path("/industries")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response createIndustry(@Valid IndustryUpsertDto payload) {
         if (payload.code() == null || payload.code().isBlank()) {
             throw new BusinessException(Messages.msg("m.cat-code-required"));
@@ -350,6 +366,7 @@ public class CatalogAdminResource {
     @PUT
     @Path("/industries/{code}")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response updateIndustry(@PathParam("code") String code, @Valid IndustryUpsertDto payload) {
         IndustryEntity entity = industries.findById(code);
         if (entity == null) throw new NotFoundException(Messages.msg("m.cat-activity-not-found", code));
@@ -362,6 +379,7 @@ public class CatalogAdminResource {
     @PATCH
     @Path("/industries/{code}/active")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response toggleIndustryActive(@PathParam("code") String code,
                                          @jakarta.ws.rs.QueryParam("value") boolean value) {
         IndustryEntity entity = industries.findById(code);
@@ -418,6 +436,7 @@ public class CatalogAdminResource {
 
     @GET
     @Path("/organization-models")
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_READ })
     public Response listOrganizationModels() {
         List<OrganizationModelAdminDto> body = organizationModels.findAllSorted().stream()
                 .map(CatalogAdminResource::toOrganizationModelDto)
@@ -428,6 +447,7 @@ public class CatalogAdminResource {
     @PUT
     @Path("/organization-models/{code}")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response updateOrganizationModel(@PathParam("code") String code,
                                             @Valid OrganizationModelUpdateDto payload) {
         OrganizationModelEntity entity = organizationModels.findById(code);
@@ -444,6 +464,7 @@ public class CatalogAdminResource {
     @PATCH
     @Path("/organization-models/{code}/active")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response toggleOrganizationModelActive(@PathParam("code") String code,
                                                   @jakarta.ws.rs.QueryParam("value") boolean value) {
         OrganizationModelEntity entity = organizationModels.findById(code);
@@ -482,6 +503,7 @@ public class CatalogAdminResource {
 
     @GET
     @Path("/plans")
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_READ })
     public Response listPlans() {
         List<PlanAdminDto> body = plans.listAll().stream()
                 // Un prix absent ne doit pas faire tomber tout le
@@ -502,6 +524,7 @@ public class CatalogAdminResource {
     @POST
     @Path("/plans")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response createPlan(@Valid PlanUpsertDto payload) {
         if (payload.code() == null || payload.code().isBlank()) {
             throw new BusinessException(Messages.msg("m.cat-code-required"));
@@ -522,6 +545,7 @@ public class CatalogAdminResource {
     @PUT
     @Path("/plans/{code}")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response updatePlan(@PathParam("code") String code, @Valid PlanUpsertDto payload) {
         PlanEntity entity = plans.findByCode(code).orElse(null);
         if (entity == null) throw new NotFoundException(Messages.msg("m.cat-plan-not-found", code));
@@ -534,6 +558,7 @@ public class CatalogAdminResource {
     @PATCH
     @Path("/plans/{code}/active")
     @Transactional
+    @RequiresPlatformPermission({ PlatformPermission.CATALOG_MANAGE })
     public Response togglePlanActive(@PathParam("code") String code,
                                      @jakarta.ws.rs.QueryParam("value") boolean value) {
         PlanEntity entity = plans.findByCode(code).orElse(null);

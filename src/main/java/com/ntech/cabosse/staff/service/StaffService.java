@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -59,12 +60,15 @@ public class StaffService {
     @Inject TenantContext tenantContext;
     @Inject JsonWebToken jwt;
     @Inject Logger log;
+    @Inject PlatformRoleService platformRoles;
+    @Inject PlatformPermissionResolver permissions;
+    @Inject com.ntech.cabosse.staff.repository.PlatformRoleRepository roleRepo;
 
     public List<StaffMemberDto> list() {
         TenantEntity platform = platformTenant();
         return staffOf(platform).stream()
                 .sorted(Comparator.comparing((UserEntity u) -> u.createdAt, Comparator.nullsLast(Comparator.reverseOrder())))
-                .map(StaffMemberDto::from).toList();
+                .map(u -> StaffMemberDto.from(u, roleNames())).toList();
     }
 
     public StaffMemberDto invite(InviteStaffDto dto) {
@@ -77,8 +81,10 @@ public class StaffService {
         if (users.emailExists(email)) {
             throw new ConflictException(Messages.msg("m.tnt-email-in-use", email));
         }
+        List<UUID> roleIds = platformRoles.checkRoleIds(dto.roleIds());
         InvitationTokenService.InvitationToken token = invitationTokens.generate();
         UserEntity u = new UserEntity();
+        u.platformRoleIds = new java.util.ArrayList<>(roleIds);
         u.id = idGenerator.newId();
         u.email = email;
         u.firstName = dto.firstName().trim();
@@ -100,7 +106,7 @@ public class StaffService {
                 .tenant(platform.id, platform.name)
                 .description("Agent invité : " + u.email)
                 .record();
-        return StaffMemberDto.from(u);
+        return StaffMemberDto.from(u, roleNames());
     }
 
     public StaffMemberDto resendInvitation(UUID id) {
@@ -121,7 +127,7 @@ public class StaffService {
                 .tenant(platform.id, platform.name)
                 .description("Invitation renvoyée à " + u.email)
                 .record();
-        return StaffMemberDto.from(u);
+        return StaffMemberDto.from(u, roleNames());
     }
 
     /** On ne se désactive pas soi-même, et le dernier agent actif reste. */
@@ -135,6 +141,9 @@ public class StaffService {
         if (u.status == UserStatus.ACTIVE && active == 0) {
             throw new BusinessException(Messages.msg("m.stf-last-active"));
         }
+        if (u.status == UserStatus.ACTIVE && permissions.isAdmin(u) && otherActiveAdmins(platform, u) == 0) {
+            throw new BusinessException(Messages.msg("m.prl-last-admin"));
+        }
         u.status = UserStatus.DISABLED;
         u.updatedAt = Instant.now();
         users.update(u);
@@ -144,7 +153,7 @@ public class StaffService {
                 .tenant(platform.id, platform.name)
                 .description("Agent désactivé : " + u.email)
                 .record();
-        return StaffMemberDto.from(u);
+        return StaffMemberDto.from(u, roleNames());
     }
 
     public StaffMemberDto enable(UUID id) {
@@ -162,10 +171,52 @@ public class StaffService {
                 .tenant(platform.id, platform.name)
                 .description("Agent réactivé : " + u.email)
                 .record();
-        return StaffMemberDto.from(u);
+        return StaffMemberDto.from(u, roleNames());
+    }
+
+    /**
+     * Les profils d'un agent. L'Administrateur ne se retire pas au
+     * dernier agent actif qui le porte : personne ne pourrait plus
+     * administrer l'équipe.
+     */
+    public StaffMemberDto setRoles(UUID id, List<UUID> requested) {
+        TenantEntity platform = platformTenant();
+        UserEntity u = staffOrFail(platform, id);
+        List<UUID> roleIds = platformRoles.checkRoleIds(requested);
+        boolean losesAdmin = permissions.isAdmin(u)
+                && !roleIds.contains(com.ntech.cabosse.staff.entity.PlatformRoleEntity.ADMIN_ID);
+        if (losesAdmin && u.status == UserStatus.ACTIVE && otherActiveAdmins(platform, u) == 0) {
+            throw new BusinessException(Messages.msg("m.prl-last-admin"));
+        }
+        List<UUID> before = PlatformPermissionResolver.roleIdsOf(u);
+        u.platformRoleIds = new java.util.ArrayList<>(roleIds);
+        u.updatedAt = Instant.now();
+        users.update(u);
+        Map<UUID, String> names = roleNames();
+        audit.event(AuditEventType.USER_ROLES_CHANGED)
+                .actorEmail(actorEmail())
+                .target("user", u.id.toString(), u.email)
+                .tenant(platform.id, platform.name)
+                .description("Profils de l'agent " + u.email + " : "
+                        + before.stream().map(names::get).toList() + " remplacés par "
+                        + roleIds.stream().map(names::get).toList())
+                .record();
+        return StaffMemberDto.from(u, names);
     }
 
     // ─── Internals ───
+
+    private long otherActiveAdmins(TenantEntity platform, UserEntity except) {
+        return staffOf(platform).stream()
+                .filter(s -> !s.id.equals(except.id) && s.status == UserStatus.ACTIVE && permissions.isAdmin(s))
+                .count();
+    }
+
+    private Map<UUID, String> roleNames() {
+        Map<UUID, String> out = new java.util.HashMap<>();
+        roleRepo.listAll().forEach(r -> out.put(r.id, r.name));
+        return out;
+    }
 
     /** Le tenant technique de la plateforme : celui de l'agent qui agit. */
     private TenantEntity platformTenant() {

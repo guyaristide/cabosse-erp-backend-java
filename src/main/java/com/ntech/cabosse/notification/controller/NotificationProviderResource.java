@@ -1,5 +1,7 @@
 package com.ntech.cabosse.notification.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.notification.dto.EngineDescriptorDto;
 import com.ntech.cabosse.notification.dto.ProviderResponseDto;
 import com.ntech.cabosse.notification.dto.ProviderUpsertDto;
@@ -53,6 +55,7 @@ public class NotificationProviderResource {
     /** Moteurs présents dans cette version, avec leurs paramètres attendus. */
     @GET
     @Path("/engines")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response engines() {
         List<EngineDescriptorDto> descriptors = engines.all().stream()
                 .map(EngineDescriptorDto::from)
@@ -61,17 +64,20 @@ public class NotificationProviderResource {
     }
 
     @GET
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response list() {
         return Response.ok(ApiResponse.ok(service.list(null))).build();
     }
 
     @GET
     @Path("/{id}")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response get(@PathParam("id") UUID id) {
         return Response.ok(ApiResponse.ok(service.get(id, null))).build();
     }
 
     @POST
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response create(@Valid ProviderUpsertDto payload) {
         ProviderResponseDto created = service.create(payload, actor(), null);
         return Response.status(Response.Status.CREATED)
@@ -81,12 +87,14 @@ public class NotificationProviderResource {
 
     @PUT
     @Path("/{id}")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response update(@PathParam("id") UUID id, @Valid ProviderUpsertDto payload) {
         return Response.ok(ApiResponse.ok(service.update(id, payload, actor(), null))).build();
     }
 
     @DELETE
     @Path("/{id}")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response delete(@PathParam("id") UUID id) {
         service.delete(id, null);
         return Response.noContent().build();
@@ -102,6 +110,7 @@ public class NotificationProviderResource {
     // un appel sans en-tête de type se voit refusé pour un corps qu'il
     // n'a pas à envoyer.
     @Consumes(MediaType.WILDCARD)
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response test(@PathParam("id") UUID id, @QueryParam("target") String target) {
         return Response.ok(ApiResponse.ok(service.test(id, target, null))).build();
     }

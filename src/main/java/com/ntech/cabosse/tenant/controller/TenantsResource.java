@@ -1,5 +1,7 @@
 package com.ntech.cabosse.tenant.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.shared.api.ApiResponse;
 import com.ntech.cabosse.shared.api.Pagination;
 import com.ntech.cabosse.shared.exception.BusinessException;
@@ -103,6 +105,7 @@ public class TenantsResource {
             content = @Content(schema = @Schema(implementation = TenantSummaryResponseDto.class)))
     @APIResponse(responseCode = "401", description = "Non authentifié")
     @APIResponse(responseCode = "403", description = "Pas le rôle PLATFORM_ADMIN")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
     public Response list(
             @Parameter(description = "Index de page 0-based") @QueryParam("page") @DefaultValue("0") int page,
             @Parameter(description = "Taille de page, max 100") @QueryParam("perPage") @DefaultValue("20") int perPage,
@@ -121,6 +124,7 @@ public class TenantsResource {
      */
     @GET
     @Path("/licenses")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
     public Response licenses() {
         return Response.ok(ApiResponse.ok(
                 licenseQuery.list(java.time.LocalDate.now()))).build();
@@ -129,6 +133,7 @@ public class TenantsResource {
     /** Coupe l'accès d'une structure. Le motif est consigné au journal. */
     @POST
     @Path("/{tenantId}/suspend")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_SUSPEND })
     public Response suspend(@PathParam("tenantId") UUID tenantId,
                             @Valid com.ntech.cabosse.tenant.dto.SuspendTenantPayloadDto payload) {
         suspension.suspend(tenantId, payload == null ? null : payload.reason());
@@ -137,6 +142,7 @@ public class TenantsResource {
 
     @POST
     @Path("/{tenantId}/reactivate")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_SUSPEND })
     public Response reactivate(@PathParam("tenantId") UUID tenantId) {
         suspension.reactivate(tenantId);
         return Response.ok(ApiResponse.ok(registry.getById(tenantId))).build();
@@ -150,6 +156,7 @@ public class TenantsResource {
      */
     @POST
     @Path("/{tenantId}/license-mail")
+    @RequiresPlatformPermission({ PlatformPermission.LICENSES_MANAGE })
     public Response resendLicenseMail(
             @PathParam("tenantId") UUID tenantId,
             com.ntech.cabosse.tenant.dto.ResendLicenseMailPayloadDto payload) {
@@ -164,6 +171,7 @@ public class TenantsResource {
     @POST
     @Path("/{tenantId}/license-mail")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @RequiresPlatformPermission({ PlatformPermission.LICENSES_MANAGE })
     public Response resendLicenseMailWithInvoice(
             @PathParam("tenantId") UUID tenantId,
             @RestForm("payload") @PartType(MediaType.APPLICATION_JSON)
@@ -184,6 +192,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "200",
             content = @Content(schema = @Schema(implementation = TenantDetailResponseDto.class)))
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
     public Response getById(@PathParam("tenantId") UUID tenantId) {
         TenantDetailResponseDto detail = registry.getById(tenantId);
         return Response.ok(ApiResponse.ok(detail)).build();
@@ -200,6 +209,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "400", description = "Payload invalide")
     @APIResponse(responseCode = "409", description = "Slug ou e-mail admin déjà utilisé")
     @APIResponse(responseCode = "422", description = "Règle métier violée (durée d'essai manquante, activités…)")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_MANAGE })
     public Response create(
             @RestForm("payload") @PartType(MediaType.APPLICATION_JSON) @Valid CreateTenantPayloadDto payload,
             @RestForm("logo") FileUpload logo
@@ -228,6 +238,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "400", description = "Payload invalide")
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
     @APIResponse(responseCode = "422", description = "Règle métier violée")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_MANAGE })
     public Response update(@PathParam("tenantId") UUID tenantId,
                            @Valid UpdateTenantPayloadDto payload) {
         TenantDetailResponseDto before = registry.getById(tenantId);
@@ -267,6 +278,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "204", description = "Logo enregistré")
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
     @APIResponse(responseCode = "422", description = "Logo invalide (taille ou type MIME)")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_MANAGE })
     public Response replaceLogo(@PathParam("tenantId") UUID tenantId,
                                 @RestForm("logo") FileUpload logo) {
         byte[] bytes = readBytes(logo);
@@ -283,6 +295,7 @@ public class TenantsResource {
             description = "No-op si le tenant n'a pas de logo.")
     @APIResponse(responseCode = "204", description = "Logo supprimé (ou inexistant)")
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_MANAGE })
     public Response deleteLogo(@PathParam("tenantId") UUID tenantId) {
         logoService.detachLogo(tenantId, tenantContext.userId());
         return Response.noContent().build();
@@ -296,6 +309,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "200",
             content = @Content(schema = @Schema(implementation = TenantUserSummaryDto.class)))
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
     public Response listUsers(@PathParam("tenantId") UUID tenantId) {
         return Response.ok(ApiResponse.ok(userService.listByTenant(tenantId))).build();
     }
@@ -310,6 +324,7 @@ public class TenantsResource {
             content = @Content(schema = @Schema(implementation = TenantUserSummaryDto.class)))
     @APIResponse(responseCode = "409", description = "E-mail déjà utilisé")
     @APIResponse(responseCode = "422", description = "Rôle non assignable")
+    @RequiresPlatformPermission({ PlatformPermission.TENANT_USERS_MANAGE })
     public Response inviteUser(
             @PathParam("tenantId") UUID tenantId,
             @Valid InviteTenantUserPayloadDto payload
@@ -329,6 +344,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "204", description = "Mail de reset envoyé")
     @APIResponse(responseCode = "404", description = "Utilisateur introuvable")
     @APIResponse(responseCode = "422", description = "Compte désactivé")
+    @RequiresPlatformPermission({ PlatformPermission.TENANT_USERS_MANAGE })
     public Response resetUserPassword(
             @PathParam("tenantId") UUID tenantId,
             @PathParam("userId") UUID userId
@@ -346,6 +362,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "200", description = "Statut technique consolidé",
             content = @Content(schema = @Schema(implementation = TenantTechnicalStatusDto.class)))
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
     public Response getTechnicalStatus(@PathParam("tenantId") UUID tenantId) {
         return Response.ok(ApiResponse.ok(technicalService.getStatus(tenantId))).build();
     }
@@ -361,6 +378,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "200", description = "Migrations appliquées, statut technique à jour",
             content = @Content(schema = @Schema(implementation = TenantTechnicalStatusDto.class)))
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
+    @RequiresPlatformPermission({ PlatformPermission.TECHNICAL_OPERATE })
     public Response runMigrations(@PathParam("tenantId") UUID tenantId) {
         migrationService.runMigrationsFor(tenantId);
         return Response.ok(ApiResponse.ok(technicalService.getStatus(tenantId))).build();
@@ -378,6 +396,7 @@ public class TenantsResource {
             content = @Content(schema = @Schema(implementation = TenantDetailResponseDto.class)))
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
     @APIResponse(responseCode = "422", description = "Tenant non opérationnel ou plan inconnu/inactif")
+    @RequiresPlatformPermission({ PlatformPermission.LICENSES_MANAGE })
     public Response activateSubscription(@PathParam("tenantId") UUID tenantId,
                                          @Valid ActivateSubscriptionPayloadDto payload) {
         subscriptionService.activate(tenantId, payload);
@@ -396,6 +415,7 @@ public class TenantsResource {
     @Path("/{tenantId}/subscription")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Operation(summary = "Active l'abonnement avec la facture jointe")
+    @RequiresPlatformPermission({ PlatformPermission.LICENSES_MANAGE })
     public Response activateSubscriptionWithInvoice(
             @PathParam("tenantId") UUID tenantId,
             @RestForm("payload") @PartType(MediaType.APPLICATION_JSON)
@@ -420,6 +440,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "200", description = "Licence retirée, tenant à jour")
     @APIResponse(responseCode = "404", description = "Tenant introuvable")
     @APIResponse(responseCode = "422", description = "Aucune licence à retirer")
+    @RequiresPlatformPermission({ PlatformPermission.LICENSES_MANAGE })
     public Response removeSubscription(@PathParam("tenantId") UUID tenantId,
                                        @QueryParam("reason") String reason) {
         subscriptionService.removeSubscription(tenantId, reason);
@@ -438,6 +459,7 @@ public class TenantsResource {
     @APIResponse(responseCode = "200", description = "Logo trouvé, renvoyé en binaire")
     @APIResponse(responseCode = "404", description = "Pas de logo pour ce tenant")
     @Produces({"image/png", "image/jpeg", "image/svg+xml", "image/webp", "application/octet-stream"})
+    @RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
     public Response getLogo(@PathParam("tenantId") UUID tenantId) {
         TenantLogoService.LogoStream stream = logoService.openLogo(tenantId);
         return Response.ok((jakarta.ws.rs.core.StreamingOutput) output -> {

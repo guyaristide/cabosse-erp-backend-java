@@ -1,5 +1,7 @@
 package com.ntech.cabosse.platform.transfer.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.platform.transfer.service.PlatformExportService;
 import com.ntech.cabosse.platform.transfer.service.PlatformRestoreService;
 import com.ntech.cabosse.shared.api.ApiResponse;
@@ -42,6 +44,7 @@ import java.nio.file.Files;
 // @RolesAllowed implique déjà l'authentification : Quarkus refuse
 // les deux annotations sur une même classe.
 @RolesAllowed(Roles.PLATFORM_ADMIN)
+@RequiresPlatformPermission({ PlatformPermission.TECHNICAL_OPERATE })
 public class PlatformArchiveResource {
 
     /** L'en-tête qui porte le secret d'exploitation. */

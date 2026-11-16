@@ -55,6 +55,7 @@ public abstract class AbstractIntegrationTest {
 
     @Inject protected TestFixtures fixtures;
     @Inject protected CatalogSeeder catalogSeeder;
+    @Inject protected com.ntech.cabosse.staff.service.PlatformRoleBootstrap platformRoleBootstrap;
 
     @BeforeEach
     void resetState() throws IOException {
@@ -82,6 +83,9 @@ public abstract class AbstractIntegrationTest {
         //       — droppés à l'étape 1, indispensables pour la validation FK
         //       du provisioning.
         catalogSeeder.seedAll();
+
+        // ── 7. Les profils du back-office, droppés avec le plan de contrôle.
+        platformRoleBootstrap.seed();
     }
 
     /**

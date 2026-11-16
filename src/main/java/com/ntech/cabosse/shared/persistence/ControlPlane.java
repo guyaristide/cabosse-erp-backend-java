@@ -46,6 +46,8 @@ public final class ControlPlane {
 
         // ─── CRM de l'éditeur (SAAS-31) ───
         /** Les prospects : organisations approchées avant de devenir des structures. */
+        /** Profils de droits des agents du back-office (SAAS-35). */
+        public static final String PLATFORM_ROLES = "platform_roles";
         public static final String CRM_PROSPECTS = "crm_prospects";
         /** Le fil des échanges, avec un prospect ou avec une structure. */
         public static final String CRM_INTERACTIONS = "crm_interactions";

@@ -1,5 +1,7 @@
 package com.ntech.cabosse.support.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.shared.api.ApiResponse;
 import com.ntech.cabosse.shared.api.PageRequest;
 import com.ntech.cabosse.shared.api.Pagination;
@@ -52,6 +54,7 @@ public class AdminSupportResource {
     @Operation(summary = "File des tickets",
             description = "Tous les tickets, filtrables par statut, priorité, structure et agent.")
     @APIResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = SupportTicketDto.class)))
+    @RequiresPlatformPermission({ PlatformPermission.SUPPORT_READ })
     public Response list(@QueryParam("status") TicketStatus status,
                          @QueryParam("priority") TicketPriority priority,
                          @QueryParam("tenantId") UUID tenantId,
@@ -66,6 +69,7 @@ public class AdminSupportResource {
     @GET
     @Path("/{id}")
     @Operation(summary = "Un ticket", description = "Le fil complet, notes internes comprises.")
+    @RequiresPlatformPermission({ PlatformPermission.SUPPORT_READ })
     public Response get(@PathParam("id") UUID id) {
         return Response.ok(ApiResponse.ok(service.getForStaff(id))).build();
     }
@@ -74,6 +78,7 @@ public class AdminSupportResource {
     @Path("/{id}/assignee")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Affecter un ticket", description = "Sans agent, le ticket retourne dans la file.")
+    @RequiresPlatformPermission({ PlatformPermission.SUPPORT_MANAGE })
     public Response assign(@PathParam("id") UUID id, @Valid AssignTicketDto payload) {
         return Response.ok(ApiResponse.ok(
                 service.assign(id, payload, actorEmail(), actorId()))).build();
@@ -83,6 +88,7 @@ public class AdminSupportResource {
     @Path("/{id}/priority")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Requalifier la priorité")
+    @RequiresPlatformPermission({ PlatformPermission.SUPPORT_MANAGE })
     public Response priority(@PathParam("id") UUID id, @Valid TicketPriorityDto payload) {
         return Response.ok(ApiResponse.ok(
                 service.changePriority(id, payload.priority(), actorEmail(), actorId()))).build();
@@ -93,6 +99,7 @@ public class AdminSupportResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Faire avancer le ticket")
     @APIResponse(responseCode = "422", description = "Transition refusée par le cycle de vie")
+    @RequiresPlatformPermission({ PlatformPermission.SUPPORT_MANAGE })
     public Response status(@PathParam("id") UUID id, @Valid TicketStatusDto payload) {
         return Response.ok(ApiResponse.ok(
                 service.changeStatus(id, payload.status(), actorEmail(), actorId()))).build();
@@ -104,6 +111,7 @@ public class AdminSupportResource {
     @Operation(summary = "Répondre ou annoter",
             description = "Une note interne reste entre agents : elle ne part ni dans la réponse "
                     + "de l'API côté structure, ni par courriel.")
+    @RequiresPlatformPermission({ PlatformPermission.SUPPORT_MANAGE })
     public Response reply(@PathParam("id") UUID id, @Valid TicketReplyDto payload) {
         return Response.ok(ApiResponse.ok(
                 service.replyAsStaff(id, payload, actorName(), actorEmail(), actorId()))).build();

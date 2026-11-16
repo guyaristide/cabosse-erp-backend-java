@@ -1,5 +1,7 @@
 package com.ntech.cabosse.shared.audit;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.shared.api.ApiResponse;
 import com.ntech.cabosse.shared.api.Pagination;
 import com.ntech.cabosse.shared.security.Roles;
@@ -38,6 +40,7 @@ import java.util.UUID;
 @Tag(name = "Admin · Audit", description = "Journal des actions sensibles plateforme")
 @Produces(MediaType.APPLICATION_JSON)
 @RolesAllowed(Roles.PLATFORM_ADMIN)
+@RequiresPlatformPermission({ PlatformPermission.AUDIT_READ })
 public class AuditResource {
 
     private static final int DEFAULT_PAGE_SIZE = 50;

@@ -1,5 +1,7 @@
 package com.ntech.cabosse.crm.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.crm.dto.InteractionCreateDto;
 import com.ntech.cabosse.crm.dto.LinkTenantDto;
 import com.ntech.cabosse.crm.dto.ProspectResponseDto;
@@ -55,6 +57,7 @@ public class AdminCrmResource {
     @Path("/prospects")
     @Operation(summary = "Les prospects", description = "Filtrables par étape et par texte libre (nom, ville, filière, contact).")
     @APIResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = ProspectResponseDto.class)))
+    @RequiresPlatformPermission({ PlatformPermission.CRM_READ })
     public Response list(@QueryParam("stage") ProspectStage stage,
                          @QueryParam("q") String q,
                          @QueryParam("page") @DefaultValue("0") int page,
@@ -65,6 +68,7 @@ public class AdminCrmResource {
     @GET
     @Path("/prospects/summary")
     @Operation(summary = "Le pipeline d'un coup d'œil")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_READ })
     public Response summary() {
         return Response.ok(ApiResponse.ok(service.summary())).build();
     }
@@ -73,6 +77,7 @@ public class AdminCrmResource {
     @Path("/prospects")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Ouvrir un prospect")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response create(@Valid ProspectUpsertDto payload) {
         return Response.status(Response.Status.CREATED)
                 .entity(ApiResponse.created(service.create(payload, actor()))).build();
@@ -81,6 +86,7 @@ public class AdminCrmResource {
     @GET
     @Path("/prospects/{id}")
     @Operation(summary = "Un prospect")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_READ })
     public Response get(@PathParam("id") UUID id) {
         return Response.ok(ApiResponse.ok(service.get(id))).build();
     }
@@ -89,6 +95,7 @@ public class AdminCrmResource {
     @Path("/prospects/{id}")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Reprendre la fiche d'un prospect")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response update(@PathParam("id") UUID id, @Valid ProspectUpsertDto payload) {
         return Response.ok(ApiResponse.ok(service.update(id, payload, actor()))).build();
     }
@@ -97,6 +104,7 @@ public class AdminCrmResource {
     @Path("/prospects/{id}/stage")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Changer d'étape")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response stage(@PathParam("id") UUID id, @Valid ProspectStageDto payload) {
         return Response.ok(ApiResponse.ok(service.changeStage(id, payload, actor()))).build();
     }
@@ -107,6 +115,7 @@ public class AdminCrmResource {
     @Operation(summary = "Relier le prospect à la structure créée",
             description = "Le prospect passe gagné et son fil d'échanges rejoint la structure.")
     @APIResponse(responseCode = "409", description = "Le prospect a déjà une autre structure")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response link(@PathParam("id") UUID id, @Valid LinkTenantDto payload) {
         return Response.ok(ApiResponse.ok(service.linkTenant(id, payload.tenantId(), actor()))).build();
     }
@@ -114,6 +123,7 @@ public class AdminCrmResource {
     @DELETE
     @Path("/prospects/{id}")
     @Operation(summary = "Effacer un prospect", description = "Refusé s'il est devenu une structure.")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response delete(@PathParam("id") UUID id) {
         service.delete(id);
         return Response.noContent().build();
@@ -124,6 +134,7 @@ public class AdminCrmResource {
     @GET
     @Path("/prospects/{id}/interactions")
     @Operation(summary = "Le fil des échanges d'un prospect")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_READ })
     public Response prospectInteractions(@PathParam("id") UUID id) {
         return Response.ok(ApiResponse.ok(service.listForProspect(id))).build();
     }
@@ -133,6 +144,7 @@ public class AdminCrmResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Consigner un échange avec un prospect",
             description = "Avec une prochaine action, elle remplace celle du prospect.")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response addProspectInteraction(@PathParam("id") UUID id, @Valid InteractionCreateDto payload) {
         return Response.status(Response.Status.CREATED)
                 .entity(ApiResponse.created(service.addForProspect(id, payload, actor()))).build();
@@ -141,6 +153,7 @@ public class AdminCrmResource {
     @GET
     @Path("/tenants/{tenantId}/interactions")
     @Operation(summary = "Le fil des échanges d'une structure", description = "Y compris ceux d'avant sa création, quand elle fut prospect.")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_READ })
     public Response tenantInteractions(@PathParam("tenantId") UUID tenantId) {
         return Response.ok(ApiResponse.ok(service.listForTenant(tenantId))).build();
     }
@@ -149,6 +162,7 @@ public class AdminCrmResource {
     @Path("/tenants/{tenantId}/interactions")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Consigner un échange avec une structure")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response addTenantInteraction(@PathParam("tenantId") UUID tenantId, @Valid InteractionCreateDto payload) {
         return Response.status(Response.Status.CREATED)
                 .entity(ApiResponse.created(service.addForTenant(tenantId, payload, actor()))).build();
@@ -159,6 +173,7 @@ public class AdminCrmResource {
     @GET
     @Path("/tenants/{tenantId}/follow-up")
     @Operation(summary = "La prochaine action prévue sur une structure")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_READ })
     public Response followUp(@PathParam("tenantId") UUID tenantId) {
         return Response.ok(ApiResponse.ok(service.followUp(tenantId))).build();
     }
@@ -167,6 +182,7 @@ public class AdminCrmResource {
     @Path("/tenants/{tenantId}/follow-up")
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Poser ou effacer la prochaine action d'une structure")
+    @RequiresPlatformPermission({ PlatformPermission.CRM_MANAGE })
     public Response setFollowUp(@PathParam("tenantId") UUID tenantId, @Valid TenantFollowUpDto payload) {
         return Response.ok(ApiResponse.ok(service.setFollowUp(tenantId, payload, actor()))).build();
     }

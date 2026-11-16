@@ -1,5 +1,9 @@
 package com.ntech.cabosse.staff.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
+import jakarta.ws.rs.PUT;
+
 import com.ntech.cabosse.shared.api.ApiResponse;
 import com.ntech.cabosse.shared.security.Roles;
 import com.ntech.cabosse.staff.dto.InviteStaffDto;
@@ -34,6 +38,9 @@ public class AdminStaffResource {
     @Inject StaffService service;
 
     @GET
+    // L'assignation d'un ticket choisit parmi les agents : qui traite les
+    // tickets lit donc la liste, sans pouvoir rien y changer.
+    @RequiresPlatformPermission({ PlatformPermission.STAFF_READ, PlatformPermission.SUPPORT_MANAGE })
     @Operation(summary = "Les agents")
     @APIResponse(responseCode = "200", content = @Content(schema = @Schema(implementation = StaffMemberDto.class)))
     public Response list() {
@@ -41,6 +48,7 @@ public class AdminStaffResource {
     }
 
     @POST
+    @RequiresPlatformPermission({ PlatformPermission.STAFF_MANAGE })
     @Consumes(MediaType.APPLICATION_JSON)
     @Operation(summary = "Inviter un agent", description = "Adresse d'un domaine de l'éditeur ; lien d'activation valable 7 jours.")
     @APIResponse(responseCode = "409", description = "Adresse déjà utilisée")
@@ -50,6 +58,7 @@ public class AdminStaffResource {
     }
 
     @POST
+    @RequiresPlatformPermission({ PlatformPermission.STAFF_MANAGE })
     @Path("/{id}/resend-invitation")
     @Operation(summary = "Renvoyer l'invitation")
     public Response resend(@PathParam("id") UUID id) {
@@ -57,6 +66,7 @@ public class AdminStaffResource {
     }
 
     @POST
+    @RequiresPlatformPermission({ PlatformPermission.STAFF_MANAGE })
     @Path("/{id}/disable")
     @Operation(summary = "Désactiver un agent", description = "Ni soi-même, ni le dernier agent actif.")
     public Response disable(@PathParam("id") UUID id) {
@@ -64,9 +74,20 @@ public class AdminStaffResource {
     }
 
     @POST
+    @RequiresPlatformPermission({ PlatformPermission.STAFF_MANAGE })
     @Path("/{id}/enable")
     @Operation(summary = "Réactiver un agent")
     public Response enable(@PathParam("id") UUID id) {
         return Response.ok(ApiResponse.ok(service.enable(id))).build();
+    }
+
+    @PUT
+    @Path("/{id}/roles")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RequiresPlatformPermission({ PlatformPermission.STAFF_MANAGE })
+    @Operation(summary = "Profils d'un agent", description = "L'Administrateur reste au dernier agent actif qui le porte.")
+    public Response setRoles(@PathParam("id") UUID id,
+                             @Valid com.ntech.cabosse.staff.dto.PlatformRoleDtos.StaffRolesDto payload) {
+        return Response.ok(ApiResponse.ok(service.setRoles(id, payload.roleIds()))).build();
     }
 }

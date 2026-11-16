@@ -1,5 +1,7 @@
 package com.ntech.cabosse.diagnostics.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.diagnostics.dto.ConsistencyReportDto;
 import com.ntech.cabosse.diagnostics.dto.DiagnosticLookupDto;
 import com.ntech.cabosse.diagnostics.service.TenantDiagnosticsService;
@@ -38,6 +40,7 @@ import java.util.UUID;
 @Tag(name = "Admin · Diagnostic", description = "Outils de dépannage réservés à la plateforme")
 @Produces(MediaType.APPLICATION_JSON)
 @RolesAllowed(Roles.PLATFORM_ADMIN)
+@RequiresPlatformPermission({ PlatformPermission.DIAGNOSTICS_READ })
 public class TenantDiagnosticsResource {
 
     @Inject TenantDiagnosticsService service;

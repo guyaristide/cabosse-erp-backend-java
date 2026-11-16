@@ -1,5 +1,7 @@
 package com.ntech.cabosse.logs.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.logs.service.LogsArchiveDownload;
 import com.ntech.cabosse.logs.service.TenantLogsArchiveService;
 import com.ntech.cabosse.shared.security.Roles;
@@ -28,6 +30,7 @@ import java.util.UUID;
 @Path("/api/v1/admin/tenants/{tenantId}/logs")
 @Tag(name = "Back-office · Journaux", description = "Archive des journaux d'une structure")
 @RolesAllowed(Roles.PLATFORM_ADMIN)
+@RequiresPlatformPermission({ PlatformPermission.TECHNICAL_OPERATE })
 public class TenantLogsArchiveAdminResource {
 
     public static final String ZIP = "application/zip";

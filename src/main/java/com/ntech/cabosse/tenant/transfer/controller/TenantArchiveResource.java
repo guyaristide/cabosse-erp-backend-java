@@ -1,5 +1,7 @@
 package com.ntech.cabosse.tenant.transfer.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.shared.api.ApiResponse;
 import com.ntech.cabosse.shared.security.Roles;
 import com.ntech.cabosse.tenant.transfer.service.TenantExportService;
@@ -37,6 +39,7 @@ import java.util.UUID;
 // @RolesAllowed implique déjà l'authentification : Quarkus refuse
 // les deux annotations sur une même classe.
 @RolesAllowed(Roles.PLATFORM_ADMIN)
+@RequiresPlatformPermission({ PlatformPermission.TECHNICAL_OPERATE })
 public class TenantArchiveResource {
 
     @Inject TenantExportService exports;

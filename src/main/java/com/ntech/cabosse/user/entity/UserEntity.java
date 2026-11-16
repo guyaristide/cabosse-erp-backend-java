@@ -75,6 +75,16 @@ public class UserEntity extends PanacheMongoEntityBase {
     public java.util.List<UUID> tenantRoleIds = new java.util.ArrayList<>();
 
     /**
+     * Profils de droits d'un agent du back-office (SAAS-35, 16/11/2026).
+     *
+     * <p>Laissé {@code null} à dessein pour les comptes d'avant cette
+     * règle : un agent sans le champ garde le profil Administrateur, ce
+     * qui reprend l'existant sans migration. Une invitation pose toujours
+     * une liste, jamais vide.</p>
+     */
+    public java.util.List<UUID> platformRoleIds;
+
+    /**
      * Sites de travail de l'utilisateur (backlog ADM-02). Vide : tous les
      * sites de la structure, ce qui reste le cas courant. Renseignée, la
      * liste borne le sélecteur de site : le magasinier d'un magasin

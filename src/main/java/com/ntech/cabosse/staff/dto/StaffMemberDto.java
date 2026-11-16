@@ -15,10 +15,15 @@ public record StaffMemberDto(
         UserStatus status,
         Instant createdAt,
         Instant lastLoginAt,
-        Instant invitationExpiresAt
+        Instant invitationExpiresAt,
+        /** Profils de droits du back-office (SAAS-35). */
+        java.util.List<UUID> roleIds,
+        java.util.List<String> roleNames
 ) {
-    public static StaffMemberDto from(UserEntity u) {
+    public static StaffMemberDto from(UserEntity u, java.util.Map<UUID, String> roleNamesById) {
+        java.util.List<UUID> ids = com.ntech.cabosse.staff.service.PlatformPermissionResolver.roleIdsOf(u);
         return new StaffMemberDto(u.id, u.email, u.firstName, u.lastName, u.status,
-                u.createdAt, u.lastLoginAt, u.invitationExpiresAt);
+                u.createdAt, u.lastLoginAt, u.invitationExpiresAt,
+                ids, ids.stream().map(roleNamesById::get).filter(java.util.Objects::nonNull).toList());
     }
 }

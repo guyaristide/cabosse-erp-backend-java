@@ -1,5 +1,7 @@
 package com.ntech.cabosse.tenant.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.shared.api.ApiResponse;
 import com.ntech.cabosse.shared.security.Roles;
 import com.ntech.cabosse.tenant.capability.TenantCapability;
@@ -38,6 +40,7 @@ import java.util.Map;
 @Tag(name = "Admin · Capacités", description = "Simulation des capacités tenant")
 @Produces(MediaType.APPLICATION_JSON)
 @RolesAllowed(Roles.PLATFORM_ADMIN)
+@RequiresPlatformPermission({ PlatformPermission.TENANTS_READ })
 public class CapabilitiesPreviewResource {
 
     @Inject TenantCapabilityService capabilityService;

@@ -25,6 +25,8 @@ import static org.hamcrest.Matchers.hasSize;
 class StaffTest extends AbstractIntegrationTest {
 
     private static final String STAFF = "/api/v1/admin/staff";
+    private static final String ADMIN_ROLE =
+            com.ntech.cabosse.staff.entity.PlatformRoleEntity.ADMIN_ID.toString();
 
     @Inject InvitationTokenService invitationTokens;
 
@@ -36,11 +38,11 @@ class StaffTest extends AbstractIntegrationTest {
 
         // Hors des domaines de l'éditeur : refusé.
         givenAs(admin).contentType("application/json")
-                .body("{ \"email\": \"x@gmail.com\", \"firstName\": \"Jean\", \"lastName\": \"Dupont\" }")
+                .body("{ \"email\": \"x@gmail.com\", \"firstName\": \"Jean\", \"lastName\": \"Dupont\", \"roleIds\": [\"%s\"] }".formatted(ADMIN_ROLE))
                 .when().post(STAFF).then().statusCode(422);
 
         String id = givenAs(admin).contentType("application/json")
-                .body("{ \"email\": \"%s\", \"firstName\": \"Moussa\", \"lastName\": \"Traoré\" }".formatted(email))
+                .body("{ \"email\": \"%s\", \"firstName\": \"Moussa\", \"lastName\": \"Traoré\", \"roleIds\": [\"%s\"] }".formatted(email, ADMIN_ROLE))
                 .when().post(STAFF).then().statusCode(201)
                 .body("data.status", equalTo("INVITED"))
                 .extract().path("data.id");

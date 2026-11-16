@@ -1,5 +1,7 @@
 package com.ntech.cabosse.settings.controller;
 
+import com.ntech.cabosse.staff.entity.PlatformPermission;
+import com.ntech.cabosse.staff.service.RequiresPlatformPermission;
 import com.ntech.cabosse.settings.dto.EmailSettingsDto;
 import com.ntech.cabosse.settings.dto.EmailSettingsUpsertDto;
 import com.ntech.cabosse.settings.dto.NotificationSettingsDto;
@@ -82,6 +84,7 @@ public class PlatformSettingsResource {
 
     @GET
     @Path("/email")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response getEmail() {
         RawSection raw = settings.rawValuesForAdmin(EMAIL);
         Map<String, String> dbValues = raw.values();
@@ -136,6 +139,7 @@ public class PlatformSettingsResource {
 
     @PUT
     @Path("/email")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response setEmail(@Valid EmailSettingsUpsertDto body) {
         Map<String, String> values = new HashMap<>();
         values.put("from", body.from());
@@ -160,12 +164,14 @@ public class PlatformSettingsResource {
 
     @GET
     @Path("/editor-alerts")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response getEditorAlerts() {
         return Response.ok(ApiResponse.ok(editorAlerts.view())).build();
     }
 
     @PUT
     @Path("/editor-alerts")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response setEditorAlerts(@Valid com.ntech.cabosse.settings.dto.EditorAlertsUpsertDto body) {
         editorAlerts.save(body, currentAdmin());
         auditSettingsChange(com.ntech.cabosse.support.service.EditorAlertChannels.SECTION, "Canaux d'alerte de l'éditeur");
@@ -176,6 +182,7 @@ public class PlatformSettingsResource {
 
     @GET
     @Path("/storage")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response getStorage() {
         RawSection raw = settings.rawValuesForAdmin(STORAGE);
         Map<String, String> dbValues = raw.values();
@@ -220,6 +227,7 @@ public class PlatformSettingsResource {
 
     @PUT
     @Path("/storage")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response setStorage(@Valid StorageSettingsUpsertDto body) {
         Map<String, String> values = new HashMap<>();
         values.put("provider", body.provider());
@@ -238,6 +246,7 @@ public class PlatformSettingsResource {
 
     @GET
     @Path("/notifications")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response getNotifications() {
         RawSection raw = settings.rawValuesForAdmin(NOTIFICATIONS);
         Map<String, String> dbValues = raw.values();
@@ -280,6 +289,7 @@ public class PlatformSettingsResource {
 
     @PUT
     @Path("/notifications")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response setNotifications(@Valid NotificationSettingsUpsertDto body) {
         Map<String, String> values = new HashMap<>();
         values.put("emailEnabled", String.valueOf(body.emailEnabled()));
@@ -303,6 +313,7 @@ public class PlatformSettingsResource {
      */
     @GET
     @Path("/payment-providers")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response listPaymentProviders() {
         // Pas de provider scan via PanacheMongoRepositoryBase sans filtre,
         // donc on lit en direct via le repo : Panache `findAll` retourne tout.
@@ -328,6 +339,7 @@ public class PlatformSettingsResource {
 
     @GET
     @Path("/payment-providers/{code}")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_READ })
     public Response getPaymentProvider(@PathParam("code") String code) {
         RawSection raw = settings.rawValuesForAdmin(PAYMENT_PREFIX + code);
         if (!raw.exists()) throw new NotFoundException(Messages.msg("m.set-payment-gateway-not-found", code));
@@ -336,6 +348,7 @@ public class PlatformSettingsResource {
 
     @PUT
     @Path("/payment-providers/{code}")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response upsertPaymentProvider(@PathParam("code") String code, @Valid PaymentProviderUpsertDto body) {
         if (!code.equals(body.code())) {
             throw new com.ntech.cabosse.shared.exception.BusinessException(
@@ -356,6 +369,7 @@ public class PlatformSettingsResource {
 
     @DELETE
     @Path("/payment-providers/{code}")
+    @RequiresPlatformPermission({ PlatformPermission.SETTINGS_MANAGE })
     public Response deletePaymentProvider(@PathParam("code") String code) {
         // Désactivation seulement — on conserve la config historique mais
         // on coupe la passerelle.
