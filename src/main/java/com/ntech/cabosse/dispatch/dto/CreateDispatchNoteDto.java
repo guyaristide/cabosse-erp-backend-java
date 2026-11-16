@@ -20,5 +20,12 @@ public record CreateDispatchNoteDto(
         @Size(max = 120) String destination,
         @NotEmpty(message = "{v.lignes-requises}")
         List<@jakarta.validation.Valid DispatchLineInputDto> lines,
-        @Size(max = 500) String notes
+        @Size(max = 500) String notes,
+        /**
+         * Les sacs à charger, reconditionnés, saisis une fois pour le
+         * chargement (16/11/2026). Sans lui, les sacs saisis ligne à
+         * ligne font le compte, comme avant.
+         */
+        @jakarta.validation.constraints.Min(value = 0, message = "{v.pesee-sacs-positifs}")
+        Integer bagsToLoad
 ) {}

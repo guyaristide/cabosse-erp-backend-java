@@ -221,6 +221,99 @@ class DispatchAndSaleTest extends AbstractIntegrationTest {
     }
 
     /**
+     * Deux comptes de sacs sur un chargement, jamais comparés (Fabrice,
+     * 16/11/2026) : les sacs d'origine sortent de chaque reçu au prorata
+     * du poids, les sacs à charger, reconditionnés, se saisissent pour le
+     * chargement et se répartissent au poids, au centième.
+     */
+    @Test
+    void les_sacs_d_origine_suivent_le_poids_et_les_sacs_a_charger_le_chargement() {
+        UserEntity admin = tenantAdmin();
+        Seed s = seed(admin);
+
+        String noteId = givenAs(admin).contentType("application/json")
+                .body("""
+                        { "date": "%s", "siteId": "%s", "customerId": "%s", "bagsToLoad": 65,
+                          "lines": [ { "receiptId": "%s", "netKg": 3084 },
+                                     { "receiptId": "%s", "netKg": 1000 } ] }
+                        """.formatted(LocalDate.now(), s.siteId(), s.customerId(),
+                        s.receipt1(), s.receipt2()))
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .when().post("/api/v1/dispatch-notes").then().statusCode(201)
+                .extract().path("data.id");
+
+        givenAs(admin).when().get("/api/v1/dispatch-notes/" + noteId)
+                .then().statusCode(200)
+                // Le reçu entier part avec ses 50 sacs ; le second, entamé,
+                // avec 34 × 1 000 ÷ 2 290.
+                .body("data.lines[0].originBags", equalTo(50.0F))
+                .body("data.lines[1].originBags", equalTo(14.85F))
+                .body("data.totalOriginBags", equalTo(64.85F))
+                .body("data.originBagsIncomplete", equalTo(false))
+                // 65 sacs à charger au poids : 49,08 et 15,92, la somme juste.
+                .body("data.lines[0].loadBags", equalTo(49.08F))
+                .body("data.lines[1].loadBags", equalTo(15.92F))
+                .body("data.totalBags", equalTo(65))
+                .body("data.totalGrossKg", equalTo(4149.0F));
+    }
+
+    /**
+     * Un reçu saisi sans sacs ne s'estime pas : le total des sacs
+     * d'origine se dit partiel, et le reçu se complète une fois.
+     */
+    @Test
+    void un_recu_sans_sacs_se_complete_et_le_total_se_dit_partiel() {
+        UserEntity admin = tenantAdmin();
+        Seed s = seed(admin);
+        String memberId = givenAs(admin).contentType("application/json")
+                .body("{\"lastName\":\"Yao\",\"gender\":\"MALE\",\"status\":\"ACTIVE\"}")
+                .when().post("/api/v1/members").then().statusCode(201).extract().path("data.id");
+        String bare = givenAs(admin).contentType("application/json")
+                .body("""
+                        { "date": "%s", "memberId": "%s", "articleId": "%s", "siteId": "%s",
+                          "weightKg": 600, "guaranteedPricePerKg": 1000, "paymentMethod": "CASH" }
+                        """.formatted(LocalDate.now(), memberId, s.articleId(), s.siteId()))
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .when().post("/api/v1/producer-purchases").then().statusCode(201)
+                .extract().path("data.id");
+
+        String noteId = givenAs(admin).contentType("application/json")
+                .body("""
+                        { "date": "%s", "siteId": "%s", "bagsToLoad": 10,
+                          "lines": [ { "receiptId": "%s", "netKg": 300 } ] }
+                        """.formatted(LocalDate.now(), s.siteId(), bare))
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .when().post("/api/v1/dispatch-notes").then().statusCode(201)
+                .extract().path("data.id");
+        givenAs(admin).when().get("/api/v1/dispatch-notes/" + noteId)
+                .then().statusCode(200)
+                .body("data.lines[0].originBags", nullValue())
+                .body("data.originBagsIncomplete", equalTo(true))
+                .body("data.totalBags", equalTo(10));
+
+        givenAs(admin).contentType("application/json").body("{ \"nbSacs\": 12 }")
+                .when().post("/api/v1/producer-purchases/" + bare + "/bags")
+                .then().statusCode(200)
+                .body("data.nbSacs", equalTo(12));
+        // Un nombre posé ne se réécrit pas par ce geste.
+        givenAs(admin).contentType("application/json").body("{ \"nbSacs\": 20 }")
+                .when().post("/api/v1/producer-purchases/" + bare + "/bags")
+                .then().statusCode(422);
+
+        // Une fois l'obligation rallumée, un reçu sans sacs est refusé.
+        tenant.preferences.producerBagsRequired = true;
+        tenants.update(tenant);
+        givenAs(admin).contentType("application/json")
+                .body("""
+                        { "date": "%s", "memberId": "%s", "articleId": "%s", "siteId": "%s",
+                          "weightKg": 600, "guaranteedPricePerKg": 1000, "paymentMethod": "CASH" }
+                        """.formatted(LocalDate.now(), memberId, s.articleId(), s.siteId()))
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .when().post("/api/v1/producer-purchases").then().statusCode(422)
+                .body(containsString("sacs"));
+    }
+
+    /**
      * Corriger un chargement à vendre garde son numéro (demandé le
      * 14/11/2026) : les anciennes lignes rendent leurs kilos et leurs
      * sorties, les nouvelles appellent et sortent à leur place. Une fois

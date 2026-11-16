@@ -277,6 +277,19 @@ public class ProducerPurchaseResource {
         return Response.ok(ApiResponse.ok(service.attachCampaign(id, campaignId))).build();
     }
 
+    /**
+     * Pose le nombre de sacs d'un reçu saisi sans lui (16/11/2026) : un
+     * chargement en tire les sacs d'origine qu'il emporte.
+     */
+    @POST
+    @Path("/{id}/bags")
+    @RolesAllowed({ Roles.TENANT_ADMIN, Roles.USER })
+    @RequiresPermission(Permission.COLLECTION_RECEIPT_WRITE)
+    public Response setBags(@PathParam("id") UUID id,
+                            @Valid com.ntech.cabosse.producerpurchase.dto.SetReceiptBagsDto payload) {
+        return Response.ok(ApiResponse.ok(service.setBags(id, payload.nbSacs()))).build();
+    }
+
     @POST
     @Path("/{id}/cancel")
     @RolesAllowed({ Roles.TENANT_ADMIN, Roles.USER })

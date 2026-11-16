@@ -260,6 +260,18 @@ public class ProducerPurchaseRepository {
         return result.getModifiedCount() > 0;
     }
 
+    /** Pose le nombre de sacs d'un reçu qui n'en a pas ; jamais par-dessus un nombre posé. */
+    public boolean setBags(UUID id, int nbSacs) {
+        var result = coll().updateOne(
+                Filters.and(
+                        Filters.eq("_id", id),
+                        Filters.or(Filters.exists("nbSacs", false), Filters.eq("nbSacs", null))),
+                com.mongodb.client.model.Updates.combine(
+                        com.mongodb.client.model.Updates.set("nbSacs", nbSacs),
+                        com.mongodb.client.model.Updates.set("updatedAt", java.time.Instant.now())));
+        return result.getModifiedCount() > 0;
+    }
+
     public boolean tryPay(UUID id, java.math.BigDecimal amount) {
         var result = coll().updateOne(
                 Filters.and(

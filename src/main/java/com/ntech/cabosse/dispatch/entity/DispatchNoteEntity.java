@@ -59,7 +59,10 @@ public class DispatchNoteEntity {
     public List<DispatchLine> lines;
 
     public BigDecimal totalGrossKg;
+    /** Les sacs à charger, saisis pour le chargement (sacs reconditionnés). */
     public Integer totalBags;
+    /** Somme des sacs d'origine sortis ; partielle quand une source n'en compte pas. */
+    public BigDecimal totalOriginBags;
     public BigDecimal totalNetKg;
 
     public DispatchNoteStatus status = DispatchNoteStatus.OPEN;

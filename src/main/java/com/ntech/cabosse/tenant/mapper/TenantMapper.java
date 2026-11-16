@@ -197,6 +197,7 @@ public final class TenantMapper {
                 entity.preferences.producerAmountMode(),
                 entity.preferences.producerWeightMode(),
                 entity.preferences.producerPurchaseSiteRequired(),
+                entity.preferences.producerBagsRequired(),
                 entity.preferences.receiptAccountingMode(),
                 entity.preferences.grossMarginTargetPct(),
                 entity.preferences.netMarginTargetPct(),

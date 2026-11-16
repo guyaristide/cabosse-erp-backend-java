@@ -743,6 +743,18 @@ public class TenantPreferences {
         return producerPurchaseSiteRequired != null && producerPurchaseSiteRequired;
     }
 
+    /**
+     * Nombre de sacs exigé sur le reçu : les sacs d'origine qu'un
+     * chargement emporte se calculent sur lui (Fabrice, 16/11/2026).
+     * {@code null} se lit vrai ; une structure qui ne compte pas ses
+     * sacs le coupe dans ses paramètres.
+     */
+    public Boolean producerBagsRequired;
+
+    public boolean producerBagsRequired() {
+        return producerBagsRequired == null || producerBagsRequired;
+    }
+
     // ─── Vente de cacao export (backlog NEG-02) ───
 
     /** Taux de TVA sur la vente cacao export (%). Défaut 0 (exonéré). */

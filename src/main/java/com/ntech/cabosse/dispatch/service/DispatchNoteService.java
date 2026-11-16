@@ -340,10 +340,19 @@ public class DispatchNoteService {
         BigDecimal cmup = stockItems.findByArticleAndSite(e.articleId, e.siteId)
                 .map(it -> it.cmup).orElse(BigDecimal.ZERO);
 
+        // Les sacs à charger, saisis pour le chargement, se répartissent
+        // au poids ; sans eux, les sacs saisis ligne à ligne font le
+        // compte, comme avant le 16/11/2026.
+        boolean loadCount = p.bagsToLoad() != null;
+        List<BigDecimal> loadShares = loadCount
+                ? loadShares(p.lines().stream().map(DispatchLineInputDto::netKg).toList(), p.bagsToLoad())
+                : null;
+
         List<DispatchLine> lines = new ArrayList<>(p.lines().size());
         BigDecimal totalGross = BigDecimal.ZERO;
         int totalBags = 0;
         BigDecimal totalNet = BigDecimal.ZERO;
+        BigDecimal totalOrigin = BigDecimal.ZERO;
         for (int i = 0; i < p.lines().size(); i++) {
             DispatchLineInputDto input = p.lines().get(i);
             CalledSource source = called.get(i);
@@ -355,20 +364,56 @@ public class DispatchNoteService {
             line.netKg = input.netKg();
             line.comment = input.comment() == null || input.comment().isBlank()
                     ? null : input.comment().trim();
-            line.bagsCount = input.bagsCount();
-            line.grossKg = input.bagsCount() != null
-                    ? input.netKg().add(BigDecimal.valueOf(input.bagsCount()))
-                    : input.netKg();
+            line.originBags = source.originBagsFor(input.netKg());
+            if (line.originBags != null) totalOrigin = totalOrigin.add(line.originBags);
+            if (loadCount) {
+                line.loadBags = loadShares.get(i);
+                line.grossKg = input.netKg().add(line.loadBags);
+            } else {
+                line.bagsCount = input.bagsCount();
+                line.loadBags = input.bagsCount() != null ? BigDecimal.valueOf(input.bagsCount()) : null;
+                line.grossKg = input.bagsCount() != null
+                        ? input.netKg().add(BigDecimal.valueOf(input.bagsCount()))
+                        : input.netKg();
+                totalBags += input.bagsCount() != null ? input.bagsCount() : 0;
+            }
             line.cmupAtDispatch = cmup;
             lines.add(line);
             totalGross = totalGross.add(line.grossKg);
-            totalBags += input.bagsCount() != null ? input.bagsCount() : 0;
             totalNet = totalNet.add(input.netKg());
         }
         e.lines = lines;
         e.totalGrossKg = totalGross;
-        e.totalBags = totalBags;
+        e.totalBags = loadCount ? p.bagsToLoad() : totalBags;
         e.totalNetKg = totalNet;
+        e.totalOriginBags = totalOrigin;
+    }
+
+    /**
+     * Répartit les sacs à charger au prorata des kilos, au centième, et
+     * la somme tombe juste : l'écart d'arrondi va à la plus grosse ligne.
+     * Les décimales ont leur place, un sac à charger se remplissant
+     * souvent de deux reçus (Fabrice, 16/11/2026).
+     */
+    static List<BigDecimal> loadShares(List<BigDecimal> netKgs, int bagsToLoad) {
+        BigDecimal sum = netKgs.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        List<BigDecimal> out = new ArrayList<>(netKgs.size());
+        if (sum.signum() <= 0) {
+            netKgs.forEach(k -> out.add(BigDecimal.ZERO.setScale(2)));
+            return out;
+        }
+        BigDecimal target = BigDecimal.valueOf(bagsToLoad);
+        int largest = 0;
+        BigDecimal allotted = BigDecimal.ZERO;
+        for (int i = 0; i < netKgs.size(); i++) {
+            BigDecimal share = target.multiply(netKgs.get(i))
+                    .divide(sum, 2, java.math.RoundingMode.HALF_UP);
+            out.add(share);
+            allotted = allotted.add(share);
+            if (netKgs.get(i).compareTo(netKgs.get(largest)) > 0) largest = i;
+        }
+        out.set(largest, out.get(largest).add(target.subtract(allotted)));
+        return out;
     }
 
     /**
@@ -388,7 +433,19 @@ public class DispatchNoteService {
                 "Chargement " + e.ref + (e.customerName != null ? " vers " + e.customerName : ""),
                 null,
                 date.atStartOfDay(ZoneOffset.UTC).toInstant(),
-                force, line.lotRef, false, line.bagsCount));
+                force, line.lotRef, false, movementBags(line)));
+    }
+
+    /**
+     * Les sacs que le registre du magasin voit partir : les sacs
+     * d'origine, ceux qu'il a vus entrer, arrondis au sac. Les sacs à
+     * charger, reconditionnés, ne sont jamais entrés en magasin.
+     */
+    private static Integer movementBags(DispatchLine line) {
+        if (line.originBags != null) {
+            return line.originBags.setScale(0, java.math.RoundingMode.HALF_UP).intValueExact();
+        }
+        return line.bagsCount;
     }
 
     /** L'en-tête d'avant une correction, de quoi défaire ses mouvements. */
@@ -409,7 +466,7 @@ public class DispatchNoteService {
                 e.articleId, e.siteId, MovementKind.IN, line.netKg, line.cmupAtDispatch,
                 MovementSource.DISPATCH_NOTE, e.ref, e.id, null,
                 label, null,
-                Instant.now(), true, line.lotRef, false, line.bagsCount));
+                Instant.now(), true, line.lotRef, false, movementBags(line)));
     }
 
     // ─── Annulation ─────────────────────────────────────────────────
@@ -497,12 +554,26 @@ public class DispatchNoteService {
      */
     private record CalledSource(UUID articleId, String articleCode, String articleName,
                                 String articleUnit, String ref, String lotRef,
-                                BigDecimal availableKg, BigDecimal reservedKg) {
+                                BigDecimal availableKg, BigDecimal reservedKg,
+                                Integer bags, BigDecimal bagsBasisKg) {
 
         static CalledSource of(ProducerPurchaseEntity r) {
             return new CalledSource(r.articleId, r.articleCode, r.articleName, r.articleUnit,
                     r.ref, r.deliveryRef != null ? r.deliveryRef : r.ref,
-                    nz(r.weightKg).subtract(nz(r.dispatchedKg)), BigDecimal.ZERO);
+                    nz(r.weightKg).subtract(nz(r.dispatchedKg)), BigDecimal.ZERO,
+                    r.nbSacs, r.weightKg);
+        }
+
+        /**
+         * Les sacs d'origine qui partent avec ces kilos : règle de 3 sur
+         * les sacs de la source et le poids qu'ils pesaient, au centième
+         * (Fabrice, 16/11/2026). Rien quand la source ne compte pas ses
+         * sacs : on n'estime pas.
+         */
+        BigDecimal originBagsFor(BigDecimal netKg) {
+            if (bags == null || bagsBasisKg == null || bagsBasisKg.signum() <= 0) return null;
+            return BigDecimal.valueOf(bags).multiply(netKg)
+                    .divide(bagsBasisKg, 2, java.math.RoundingMode.HALF_UP);
         }
 
         static CalledSource of(com.ntech.cabosse.stock.entity.StockMovementEntity m,
@@ -518,7 +589,8 @@ public class DispatchNoteService {
                     .max(BigDecimal.ZERO);
             return new CalledSource(m.articleId, m.articleCode, m.articleName, m.articleUnit,
                     m.ref, m.lotRef != null ? m.lotRef : m.ref,
-                    nz(available.availableKg()), reserved);
+                    nz(available.availableKg()), reserved,
+                    available.nbSacs(), available.bagsBasisKg());
         }
     }
     // ─── Pièces jointes ─────────────────────────────────────────────

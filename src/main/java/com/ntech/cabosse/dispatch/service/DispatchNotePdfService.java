@@ -141,30 +141,55 @@ public class DispatchNotePdfService {
         table.addCell(cell);
     }
 
-    /** Les appels du carnet : N° BR, brut, sacs, net, et les totaux. */
+    /**
+     * Les appels du carnet : N° BR, brut, sacs d'origine, sacs à charger,
+     * net, et les totaux. Les deux comptes de sacs ne se comparent pas :
+     * les sacs d'origine sortent du stock, les sacs à charger,
+     * reconditionnés, montent dans le camion (16/11/2026).
+     */
     private PdfPTable linesTable(Locale locale, DispatchNoteEntity e,
                                  Font cellFont, Font totalFont) {
         Font headFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9, Color.BLACK);
-        PdfPTable table = new PdfPTable(new float[]{1.2f, 1, 0.8f, 1});
+        PdfPTable table = new PdfPTable(new float[]{1.2f, 1, 0.9f, 0.9f, 1});
         table.setWidthPercentage(100);
         for (String key : List.of("m.dsp-note-col-receipt", "m.ppu-note-col-gross",
-                "m.ppu-note-col-bags", "m.ppu-note-col-net")) {
+                "m.dsp-note-col-origin-bags", "m.dsp-note-col-load-bags", "m.ppu-note-col-net")) {
             PdfPCell cell = new PdfPCell(new Paragraph(Messages.msg(locale, key), headFont));
             cell.setBackgroundColor(HEADER_BG);
             cell.setPadding(6);
             table.addCell(cell);
         }
+        boolean incomplete = false;
         for (DispatchLine line : e.lines) {
+            incomplete |= line.originBags == null;
+            BigDecimal load = line.loadBags != null ? line.loadBags
+                    : line.bagsCount != null ? BigDecimal.valueOf(line.bagsCount) : null;
             addRow(table, cellFont, line.receiptRef, line.grossKg,
-                    line.bagsCount != null ? String.valueOf(line.bagsCount) : "-", line.netKg);
+                    bags(line.originBags), bags(load), line.netKg);
         }
         addRow(table, totalFont, Messages.msg(locale, "m.ppu-note-totals"),
-                e.totalGrossKg, String.valueOf(e.totalBags != null ? e.totalBags : 0), e.totalNetKg);
+                e.totalGrossKg,
+                e.totalOriginBags == null ? "-" : bags(e.totalOriginBags) + (incomplete ? " *" : ""),
+                String.valueOf(e.totalBags != null ? e.totalBags : 0), e.totalNetKg);
+        if (incomplete) {
+            PdfPCell note = new PdfPCell(new Paragraph(
+                    Messages.msg(locale, "m.dsp-note-origin-incomplete"), cellFont));
+            note.setColspan(5);
+            note.setBorder(PdfPCell.NO_BORDER);
+            note.setPaddingTop(6);
+            table.addCell(note);
+        }
         return table;
     }
 
+    /** Des sacs au centième, comme les calcule le bordereau. */
+    private static String bags(BigDecimal value) {
+        return value == null ? "-" : com.ntech.cabosse.shared.export.PdfNumbers.quantity(
+                value.setScale(2, java.math.RoundingMode.HALF_UP));
+    }
+
     private static void addRow(PdfPTable table, Font font, String label,
-                               BigDecimal gross, String bags, BigDecimal net) {
+                               BigDecimal gross, String originBags, String loadBags, BigDecimal net) {
         PdfPCell first = new PdfPCell(new Paragraph(label, font));
         first.setPadding(6);
         table.addCell(first);
@@ -172,7 +197,8 @@ public class DispatchNotePdfService {
         // d'un trait (15/10/2026).
         for (String value : new String[]{
                 com.ntech.cabosse.shared.export.PdfNumbers.quantityOrDash(gross),
-                bags,
+                originBags,
+                loadBags,
                 com.ntech.cabosse.shared.export.PdfNumbers.quantityOrDash(net)}) {
             PdfPCell cell = new PdfPCell(new Paragraph(value, font));
             cell.setPadding(6);

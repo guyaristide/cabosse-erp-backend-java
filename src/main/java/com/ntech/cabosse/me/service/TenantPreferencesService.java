@@ -97,6 +97,7 @@ public class TenantPreferencesService {
                 p.producerAmountMode(),
                 p.producerWeightMode(),
                 p.producerPurchaseSiteRequired(),
+                p.producerBagsRequired(),
                 p.receiptAccountingMode(),
                 p.grossMarginTargetPct(),
                 p.netMarginTargetPct(),
@@ -570,6 +571,13 @@ public class TenantPreferencesService {
                     "from", t.preferences.producerPurchaseSiteRequired(),
                     "to", payload.producerPurchaseSiteRequired()));
             t.preferences.producerPurchaseSiteRequired = payload.producerPurchaseSiteRequired();
+        }
+
+        if (payload.producerBagsRequired() != null && payload.producerBagsRequired() != t.preferences.producerBagsRequired()) {
+            diffs.put("producerBagsRequired", Map.of(
+                    "from", t.preferences.producerBagsRequired(),
+                    "to", payload.producerBagsRequired()));
+            t.preferences.producerBagsRequired = payload.producerBagsRequired();
         }
 
         if (payload.captureFreshBeansWeight() != null

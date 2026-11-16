@@ -29,6 +29,10 @@ public record DispatchNoteResponseDto(
         BigDecimal totalGrossKg,
         Integer totalBags,
         BigDecimal totalNetKg,
+        /** Sacs d'origine sortis du stock ; à lire avec {@code originBagsIncomplete}. */
+        BigDecimal totalOriginBags,
+        /** Une source au moins ne compte pas ses sacs : le total est partiel. */
+        boolean originBagsIncomplete,
         DispatchNoteStatus status,
         UUID saleId,
         String saleRef,
@@ -48,6 +52,8 @@ public record DispatchNoteResponseDto(
                 e.campaignId, e.campaignYear,
                 e.lines == null ? List.of() : e.lines.stream().map(DispatchLineView::from).toList(),
                 e.totalGrossKg, e.totalBags, e.totalNetKg,
+                e.totalOriginBags,
+                e.lines != null && e.lines.stream().anyMatch(l -> l.originBags == null),
                 e.status, e.saleId, e.saleRef, e.notes,
                 e.cancellationReason, e.createdAt,
                 e.correctedAt, e.correctedByEmail,

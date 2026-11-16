@@ -984,7 +984,8 @@ public class StockService {
                     m.articleId, m.articleCode, m.articleName, m.articleUnit, m.siteId,
                     posed, available, bags, m.unitPrice,
                     m.kind == com.ntech.cabosse.stock.entity.MovementKind.TRANSFER_IN
-                            ? "TRANSFER" : "OPENING"));
+                            ? "TRANSFER" : "OPENING",
+                    posed.subtract(absorbed)));
         }
         return out;
     }

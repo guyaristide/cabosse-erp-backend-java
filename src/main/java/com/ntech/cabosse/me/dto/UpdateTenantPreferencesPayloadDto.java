@@ -254,6 +254,9 @@ public record UpdateTenantPreferencesPayloadDto(
         @Schema(description = "Site imposé au reçu producteur.")
         Boolean producerPurchaseSiteRequired,
 
+        @Schema(description = "Nombre de sacs exigé sur le reçu producteur.")
+        Boolean producerBagsRequired,
+
         @jakarta.validation.constraints.Pattern(regexp = "^$|^(AUTO|MANUAL)$",
                 message = "{v.compta-reception-auto-ou-manuel}")
         @Schema(description = "Écriture du reçu producteur : AUTO ou MANUAL.")

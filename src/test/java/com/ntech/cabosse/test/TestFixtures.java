@@ -148,6 +148,9 @@ public class TestFixtures {
         preferences.currency = "XOF";
         preferences.language = "fr";
         preferences.timezone = "Africa/Abidjan";
+        // Les reçus des tests d'avant le 16/11/2026 ne portent pas de
+        // sacs ; ceux qui en dépendent rallument l'obligation.
+        preferences.producerBagsRequired = false;
         t.preferences = preferences;
 
         t.activities = new ArrayList<>();

@@ -25,8 +25,26 @@ public class DispatchLine {
     public String lotRef;
 
     public BigDecimal grossKg;
+    /**
+     * Sacs saisis ligne à ligne, avant le 16/11/2026. Les bordereaux
+     * suivants portent {@link #originBags} et {@link #loadBags}.
+     */
     public Integer bagsCount;
     public BigDecimal netKg;
+
+    /**
+     * Sacs d'origine sortis de la source : ses sacs au prorata du poids
+     * sorti, décimales comprises (Fabrice, 16/11/2026). Absent quand la
+     * source ne compte pas ses sacs.
+     */
+    public BigDecimal originBags;
+
+    /**
+     * Part de la ligne dans les sacs à charger, ces sacs reconditionnés
+     * que le magasinier saisit pour tout le chargement : poids sorti ÷
+     * sac moyen. La somme des lignes tombe juste sur le compte saisi.
+     */
+    public BigDecimal loadBags;
 
     /**
      * Ce que le magasinier note sur cette ligne.

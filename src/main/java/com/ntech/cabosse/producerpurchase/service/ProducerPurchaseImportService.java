@@ -151,6 +151,12 @@ public class ProducerPurchaseImportService {
                 issues.add(new FieldIssue("weightKg", Messages.msg("m.imp-weight-kg-required")));
                 blocking = true;
             }
+            // Le nombre de sacs exigé au reçu l'est aussi à l'import : un
+            // chargement en tire les sacs d'origine (16/11/2026).
+            if (!fromBags && prefs.producerBagsRequired() && (sacs == null || sacs <= 0)) {
+                issues.add(new FieldIssue("nbSacs", Messages.msg("m.imp-bags-count-required")));
+                blocking = true;
+            }
 
             BigDecimal price = parseDecimal(raw.price());
             BigDecimal amount = parseDecimal(raw.amount());

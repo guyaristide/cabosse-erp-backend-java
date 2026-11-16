@@ -178,6 +178,12 @@ public class ProducerPurchaseService {
         CampaignEntity campaign = campaignResolver.resolveOptionalForDate(p.date(), p.campaignId());
 
         BigDecimal weight = resolveWeight(prefs, p);
+        if (prefs.producerBagsRequired()) {
+            Integer bags = bagsFromWeighings(weighingsOf(p.weighings()), p.nbSacs());
+            if (bags == null || bags <= 0) {
+                throw new BusinessException(Messages.msg("m.ppu-bags-required"));
+            }
+        }
         BigDecimal price = resolvePrice(prefs, p, campaign);
         BigDecimal amount = resolveAmount(prefs, p, weight, price);
 
@@ -992,6 +998,33 @@ public class ProducerPurchaseService {
                 .target("producer_purchase", id.toString(), e.ref)
                 .tenant(tenantContext.tenantId(), null)
                 .description("Reçu " + e.ref + " rattaché à la campagne " + campaign.label)
+                .record();
+        return ProducerPurchaseResponseDto.from(loadOrFail(id));
+    }
+
+    /**
+     * Pose le nombre de sacs d'un reçu saisi sans lui.
+     *
+     * <p>Le nombre de sacs est devenu obligatoire le 16/11/2026, et les
+     * reçus d'avant n'en ont pas toujours : sans lui, un chargement ne
+     * sait pas combien de sacs d'origine il emporte. Comme la campagne,
+     * c'est une donnée de lecture : la poser ne touche ni au poids, ni
+     * au stock, ni aux écritures. Un nombre déjà posé ne se réécrit pas
+     * ici.</p>
+     */
+    public ProducerPurchaseResponseDto setBags(UUID id, int nbSacs) {
+        ProducerPurchaseEntity e = loadOrFail(id);
+        if (e.isCancelled()) {
+            throw new BusinessException(Messages.msg("m.ppu-already-cancelled", e.ref));
+        }
+        if (e.nbSacs != null || !repo.setBags(id, nbSacs)) {
+            throw new BusinessException(Messages.msg("m.ppu-bags-already-set", e.ref));
+        }
+        audit.event(AuditEventType.PRODUCER_PURCHASE_CREATED)
+                .actorEmail(actor())
+                .target("producer_purchase", id.toString(), e.ref)
+                .tenant(tenantContext.tenantId(), null)
+                .description("Reçu " + e.ref + " : " + nbSacs + " sacs posés")
                 .record();
         return ProducerPurchaseResponseDto.from(loadOrFail(id));
     }

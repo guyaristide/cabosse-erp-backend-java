@@ -206,6 +206,9 @@ public record TenantPreferencesDto(
                 defaultValue = "false")
         boolean producerPurchaseSiteRequired,
 
+        @Schema(description = "Nombre de sacs exigé sur le reçu producteur.", defaultValue = "true")
+        boolean producerBagsRequired,
+
         @Schema(description = "Écriture du reçu d'achat producteur : AUTO (à la réception, défaut) "
                 + "ou MANUAL (le comptable clique « Comptabiliser maintenant »).",
                 example = "AUTO", defaultValue = "AUTO")

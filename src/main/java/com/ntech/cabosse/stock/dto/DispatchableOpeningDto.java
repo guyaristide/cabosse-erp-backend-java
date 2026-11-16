@@ -32,5 +32,11 @@ public record DispatchableOpeningDto(
         Integer nbSacs,
         BigDecimal unitPrice,
         /** D'où vient ce vrac : {@code OPENING} ou {@code TRANSFER}. */
-        String origin
+        String origin,
+        /**
+         * Le poids auquel se rapportent {@link #nbSacs} : le posé, moins
+         * ce que le brassage en a retiré avec ses sacs. Les sacs d'origine
+         * sortis valent nbSacs × poids sorti ÷ ce poids (16/11/2026).
+         */
+        BigDecimal bagsBasisKg
 ) {}
