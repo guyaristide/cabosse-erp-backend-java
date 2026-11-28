@@ -132,6 +132,34 @@ class StockCorrectionGainTest extends AbstractIntegrationTest {
                 .body("data.rows.find { it.rowKind == 'CORRECTION' }.nbSacs", equalTo(-2));
     }
 
+    /**
+     * Le registre lit une correction comme la fiche du jour : un gain
+     * s'y affichait 0 kg, la perte seule étant lue (relevé le 27/11/2026
+     * sur COR-2026-0045).
+     */
+    @Test
+    void the_register_reads_a_gain_like_the_day_sheet() {
+        UserEntity a = admin();
+        String[] s = stockedSite(a);
+        correct(a, s[0], s[1], "\"reason\": \"Annulation d'un doublon\", \"gainKg\": 18, \"gainBags\": 1")
+                .statusCode(201);
+
+        String today = LocalDate.now().toString();
+        givenAs(a).queryParam("date", today).queryParam("siteId", s[0]).queryParam("articleId", s[1])
+                .when().get("/api/v1/producer-purchases/day-sheet")
+                .then().statusCode(200)
+                .body("data.rows.find { it.rowKind == 'CORRECTION' }.weightKg", equalTo(18))
+                .body("data.rows.find { it.rowKind == 'CORRECTION' }.nbSacs", equalTo(1));
+
+        givenAs(a).queryParam("date", today).queryParam("from", LocalDate.now().minusDays(2).toString())
+                .queryParam("siteId", s[0]).queryParam("articleId", s[1])
+                .when().get("/api/v1/producer-purchases/day-sheet")
+                .then().statusCode(200)
+                .body("data.rows.find { it.rowKind == 'CORRECTION' }.weightKg", equalTo(18))
+                .body("data.rows.find { it.rowKind == 'CORRECTION' }.nbSacs", equalTo(1))
+                .body("data.rows.find { it.rowKind == 'CORRECTION' }.cumulativeQuantity", equalTo(1018.0F));
+    }
+
     @Test
     void a_correction_that_neither_removes_nor_adds_is_refused() {
         UserEntity a = admin();

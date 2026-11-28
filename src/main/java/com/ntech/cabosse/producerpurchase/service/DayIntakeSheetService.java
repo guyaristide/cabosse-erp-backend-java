@@ -374,8 +374,11 @@ public class DayIntakeSheetService {
                 }
                 case CORRECTION -> {
                     StockCorrectionEntity c = (StockCorrectionEntity) event.payload();
-                    BigDecimal removed = nz(c.weightKg);
-                    int bags = c.bags != null ? c.bags : 0;
+                    // Net de la perte et du gain, comme la fiche du jour :
+                    // sans le gain, une correction qui rend du poids se
+                    // lisait 0 kg au registre (27/11/2026).
+                    BigDecimal removed = nz(c.weightKg).subtract(nz(c.gainKg));
+                    int bags = (c.bags != null ? c.bags : 0) - (c.gainBags != null ? c.gainBags : 0);
                     runningQty = runningQty.subtract(removed);
                     runningBags -= bags;
                     correctedWeight = correctedWeight.add(removed);
