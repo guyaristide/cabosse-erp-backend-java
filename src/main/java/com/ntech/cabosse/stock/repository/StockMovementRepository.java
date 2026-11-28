@@ -154,6 +154,30 @@ public class StockMovementRepository {
     }
 
     /** Les sorties d'une plage, hors corrections, ligne à ligne. */
+    /**
+     * Ce qui rentre au magasin sans être ni un reçu, ni l'amorçage, ni une
+     * correction : retour d'un bordereau annulé ou corrigé, vente
+     * défaite, transfert reçu, inventaire, production.
+     *
+     * <p>Le carnet n'en lisait rien : la sortie d'un bordereau corrigé y
+     * restait, son retour non, et le registre finissait plus bas que le
+     * stock (relevé le 27/11/2026, environ 40 t d'écart).</p>
+     */
+    public List<StockMovementEntity> listOtherEntriesBetween(Instant from, Instant toExclusive,
+                                                             UUID siteId, UUID articleId) {
+        List<Bson> filters = new ArrayList<>();
+        filters.add(Filters.in("kind", "IN", "TRANSFER_IN", "ADJUSTMENT"));
+        filters.add(Filters.nin("sourceType", "PRODUCER_PURCHASE", "STOCK_CORRECTION", "OPENING"));
+        filters.add(Filters.gte("occurredAt", from));
+        filters.add(Filters.lt("occurredAt", toExclusive));
+        filters.add(stillCounts());
+        if (siteId != null) filters.add(Filters.eq("siteId", siteId));
+        if (articleId != null) filters.add(Filters.eq("articleId", articleId));
+        return coll().find(Filters.and(filters))
+                .sort(new Document("occurredAt", 1).append("_id", 1))
+                .into(new ArrayList<>());
+    }
+
     public List<StockMovementEntity> listOutflowsBetween(Instant from, Instant toExclusive,
                                                          UUID siteId, UUID articleId) {
         List<Bson> filters = new ArrayList<>();

@@ -218,6 +218,20 @@ public class DayIntakeSheetService {
                     "CORRECTION", c.id, null, null, null));
         }
 
+        // Ce qui revient au magasin hors reçu (bordereau annulé ou
+        // corrigé, transfert reçu, inventaire) : sans ligne, la clôture
+        // du jour ne tombait pas sur le stock. Les sacs n'y bougent pas :
+        // le report du lendemain les compte depuis les pièces, où un
+        // bordereau annulé n'existe déjà plus.
+        if (siteId != null) {
+            for (var m : movements.listOtherEntriesBetween(dayStart, dayEnd, siteId, sheetArticleId)) {
+                if (sheetArticleId != null && !sheetArticleId.equals(m.articleId)) continue;
+                BigDecimal moved = nz(m.quantitySigned);
+                runningQty = runningQty.add(moved);
+                rows.add(otherEntryRow(m, date, moved, null, runningQty, runningBags));
+            }
+        }
+
         // Ce qui est sorti du magasin dans la journée. Sans ligne sur la
         // fiche, les sorties ayant leur propre pièce, mais retranché de
         // la clôture : sinon le report du lendemain ne tombe pas sur
@@ -270,6 +284,8 @@ public class DayIntakeSheetService {
                 correctionRepo.listBetweenAndSite(from, to, siteId, articleId);
         List<com.ntech.cabosse.stock.entity.StockMovementEntity> outflows =
                 movements.listOutflowsBetween(rangeStart, rangeEnd, siteId, articleId);
+        List<com.ntech.cabosse.stock.entity.StockMovementEntity> otherEntries =
+                movements.listOtherEntriesBetween(rangeStart, rangeEnd, siteId, articleId);
 
         UUID sheetArticleId = articleId;
         String articleName = null;
@@ -323,7 +339,12 @@ public class DayIntakeSheetService {
         }
         for (var m : outflows) {
             if (sheetArticleId != null && !sheetArticleId.equals(m.articleId)) continue;
-            events.add(new Event(dayOf(m.occurredAt), 3, DayIntakeRowKind.OUTFLOW, m));
+            events.add(new Event(dayOf(m.occurredAt), 4, DayIntakeRowKind.OUTFLOW, m));
+        }
+        for (var m : otherEntries) {
+            if (sheetArticleId != null && !sheetArticleId.equals(m.articleId)) continue;
+            // Après les sorties : un retour défait une sortie déjà faite.
+            events.add(new Event(dayOf(m.occurredAt), 5, DayIntakeRowKind.OTHER_ENTRY, m));
         }
         events.sort(java.util.Comparator
                 .comparing(Event::date, java.util.Comparator.nullsLast(LocalDate::compareTo))
@@ -400,6 +421,18 @@ public class DayIntakeSheetService {
                             bags == 0 ? null : -bags, left.negate(), null, null,
                             runningQty, runningBags, "OUTFLOW", null, null, null, null));
                 }
+                case OTHER_ENTRY -> {
+                    // Les sacs suivent le mouvement, comme ceux de la
+                    // sortie qu'un retour de bordereau défait.
+                    var m = (com.ntech.cabosse.stock.entity.StockMovementEntity) event.payload();
+                    BigDecimal moved = nz(m.quantitySigned);
+                    int bags = m.bags != null ? m.bags : 0;
+                    if (moved.signum() < 0) bags = -bags;
+                    runningQty = runningQty.add(moved);
+                    runningBags += bags;
+                    rows.add(otherEntryRow(m, event.date(), moved, bags == 0 ? null : bags,
+                            runningQty, runningBags));
+                }
             }
         }
 
@@ -407,6 +440,16 @@ public class DayIntakeSheetService {
                 opening, openingBags, rows, totalWeight, totalAmount, enteredBags, runningQty,
                 correctedWeight, correctedBags, runningBags,
                 outflowWeight, outflowBags);
+    }
+
+    private static DayIntakeRowDto otherEntryRow(com.ntech.cabosse.stock.entity.StockMovementEntity m,
+                                                 LocalDate date, BigDecimal moved, Integer bags,
+                                                 BigDecimal runningQty, int runningBags) {
+        String label = m.reason != null && !m.reason.isBlank() ? m.reason : m.sourceRef;
+        String ref = m.sourceRef != null ? m.sourceRef : m.ref;
+        return new DayIntakeRowDto(null, date, label, ref, null, null,
+                bags, moved, null, null, runningQty, runningBags,
+                "OTHER_ENTRY", null, null, null, null);
     }
 
     private static LocalDate dayOf(Instant instant) {

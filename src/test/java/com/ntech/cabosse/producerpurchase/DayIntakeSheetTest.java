@@ -376,6 +376,74 @@ class DayIntakeSheetTest extends AbstractIntegrationTest {
                 .body("data.closingBags", equalTo(12));
     }
 
+    /**
+     * Un bordereau annulé rend son poids au magasin : le registre doit le
+     * lire, sinon il garde la sortie sans le retour et finit sous le
+     * stock (relevé le 27/11/2026, environ 40 t d'écart entre la fiche du
+     * jour et le registre).
+     */
+    @Test
+    void le_retour_d_un_bordereau_annule_se_lit_au_registre_et_a_la_fiche() {
+        UserEntity admin = tenantAdmin();
+        String siteCode = "s-" + java.util.UUID.randomUUID().toString().substring(0, 8);
+        String siteId = givenAs(admin).contentType("application/json")
+                .body("{\"name\":\"Magasin\",\"type\":\"CENTRAL_WAREHOUSE\",\"code\":\"" + siteCode + "\"}")
+                .when().post("/api/v1/sites").then().statusCode(201).extract().path("data.id");
+        String articleId = givenAs(admin).contentType("application/json")
+                .body("{\"type\":\"MERCHANDISE\",\"name\":\"Fèves\",\"unit\":\"kg\"}")
+                .when().post("/api/v1/articles").then().statusCode(201).extract().path("data.id");
+
+        LocalDate start = LocalDate.now().minusDays(4);
+        givenAs(admin).contentType("application/json")
+                .body("""
+                        { "siteId": "%s", "occurredAt": "%s",
+                          "lines": [ { "articleId": "%s", "quantity": 1000,
+                                       "unitPrice": 1200, "bags": 20 } ] }
+                        """.formatted(siteId,
+                        start.atTime(12, 0).toInstant(java.time.ZoneOffset.UTC), articleId))
+                .when().post("/api/v1/stocks/opening").then().statusCode(201);
+        String openingId = givenAs(admin).queryParam("siteId", siteId)
+                .when().get("/api/v1/stocks/opening/dispatchable")
+                .then().statusCode(200).extract().path("data[0].movementId");
+
+        String noteId = givenAs(admin).contentType("application/json")
+                .body("""
+                        { "date": "%s", "siteId": "%s", "lines": [
+                          { "openingMovementId": "%s", "netKg": 400, "bagsCount": 8 } ] }
+                        """.formatted(LocalDate.now(), siteId, openingId))
+                .header("Idempotency-Key", java.util.UUID.randomUUID().toString())
+                .when().post("/api/v1/dispatch-notes").then().statusCode(201)
+                .extract().path("data.id");
+        givenAs(admin).contentType("application/json").body("{\"reason\":\"Erreur de saisie\"}")
+                .when().post("/api/v1/dispatch-notes/" + noteId + "/cancel").then().statusCode(200);
+
+        givenAs(admin).when().get("/api/v1/stocks/" + articleId + "/sites/" + siteId)
+                .then().statusCode(200).body("data.quantity", equalTo(1000));
+
+        givenAs(admin)
+                .queryParam("from", start.toString())
+                .queryParam("date", LocalDate.now().toString())
+                .queryParam("siteId", siteId)
+                .when().get("/api/v1/producer-purchases/day-sheet")
+                .then().statusCode(200)
+                .body("data.rows", hasSize(3))
+                .body("data.rows[1].rowKind", equalTo("OUTFLOW"))
+                .body("data.rows[2].rowKind", equalTo("OTHER_ENTRY"))
+                .body("data.rows[2].weightKg", equalTo(400.0F))
+                .body("data.rows[2].nbSacs", equalTo(8))
+                .body("data.closingQuantity", equalTo(1000.0F))
+                .body("data.closingBags", equalTo(20));
+
+        givenAs(admin)
+                .queryParam("date", LocalDate.now().toString())
+                .queryParam("siteId", siteId)
+                .queryParam("articleId", articleId)
+                .when().get("/api/v1/producer-purchases/day-sheet")
+                .then().statusCode(200)
+                .body("data.rows.find { it.rowKind == 'OTHER_ENTRY' }.weightKg", equalTo(400.0F))
+                .body("data.closingQuantity", equalTo(1000.0F));
+    }
+
     @Test
     void la_qualite_de_l_apporteur_se_lit_sur_sa_fiche() {
         UserEntity admin = tenantAdmin();

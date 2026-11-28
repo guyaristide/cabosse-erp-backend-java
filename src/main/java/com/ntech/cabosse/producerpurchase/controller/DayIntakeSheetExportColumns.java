@@ -45,6 +45,8 @@ final class DayIntakeSheetExportColumns {
     private static String kindLabel(DayIntakeRowDto row) {
         if ("OPENING".equals(row.rowKind())) return Messages.msg("m.pds-kind-opening");
         if ("CORRECTION".equals(row.rowKind())) return Messages.msg("m.pds-kind-correction");
+        if ("OUTFLOW".equals(row.rowKind())) return Messages.msg("m.pds-kind-outflow");
+        if ("OTHER_ENTRY".equals(row.rowKind())) return Messages.msg("m.pds-kind-other-entry");
         if (row.supplierKind() == null) return null;
         if ("DELEGATE".equals(row.supplierKind())) return Messages.msg("m.pds-kind-delegate");
         return Messages.msg("m.pds-kind-producer");
